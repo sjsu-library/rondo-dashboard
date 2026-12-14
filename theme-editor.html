@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Customize Appearance · Rondo</title>
+<link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,500;1,400&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg:#f7f5f2; --surface:#ffffff; --border:#e4e0db; --border-med:#d4d0cb;
+    --text:#1a1816; --muted:#655f58; --faint:#6d6862;
+    --green:#2d7a4f; --red:#c0392b; --blue:#2c5faa;
+    --font-serif:'Lora', Georgia, serif; --font-mono:'DM Mono', monospace;
+  }
+  body { font-family: var(--font-mono); background: var(--bg); color: var(--text); min-height: 100vh; display: flex; flex-direction: column; }
+
+  .topbar { display: flex; align-items: center; justify-content: space-between; padding: 0 28px; height: 52px; background: var(--surface); border-bottom: 1px solid var(--border); flex-shrink: 0; position: sticky; top: 0; z-index: 10; }
+  .topbar-left { display: flex; align-items: center; gap: 8px; font-size: 13px; min-width: 0; }
+  .topbar-brand { font-family: var(--font-serif); font-weight: 500; color: var(--text); text-decoration: none; }
+  .topbar-sep { color: var(--faint); }
+  .topbar-repo { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .topbar-right { display: flex; gap: 8px; align-items: center; }
+
+  .btn { display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; border-radius: 6px; font-size: 11px; font-family: var(--font-mono); font-weight: 500; cursor: pointer; border: none; text-decoration: none; transition: opacity .15s, background .15s; white-space: nowrap; }
+  .btn:hover { opacity: .85; }
+  .btn:disabled { opacity: .4; cursor: not-allowed; }
+  .btn-ghost { background: transparent; color: var(--muted); border: 1px solid var(--border); }
+  .btn-green { background: var(--green); color: #fff; }
+
+  .wrap { flex: 1; display: grid; grid-template-columns: 340px 1fr; gap: 0; min-height: 0; }
+  @media (max-width: 820px) { .wrap { grid-template-columns: 1fr; } }
+
+  /* Controls */
+  .controls { background: var(--surface); border-right: 1px solid var(--border); padding: 22px 22px 40px; overflow-y: auto; }
+  .controls h1 { font-family: var(--font-serif); font-size: 20px; font-weight: 400; margin-bottom: 4px; }
+  .controls .sub { font-size: 10.5px; color: var(--muted); line-height: 1.6; margin-bottom: 20px; }
+  .group { margin-bottom: 20px; }
+  .group-label { font-size: 9px; letter-spacing: .13em; text-transform: uppercase; color: var(--faint); margin-bottom: 10px; }
+  .field { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+  .field label { font-size: 11.5px; color: var(--text); }
+  .field input[type=color] { width: 40px; height: 26px; padding: 0; border: 1px solid var(--border); border-radius: 5px; background: none; cursor: pointer; }
+  .field select, .field input[type=range] { font-family: var(--font-mono); font-size: 11px; }
+  .field select { padding: 5px 8px; border: 1px solid var(--border); border-radius: 5px; background: var(--surface); color: var(--text); max-width: 170px; }
+  .field input[type=range] { width: 150px; }
+  .range-val { font-size: 10px; color: var(--muted); min-width: 42px; text-align: right; }
+  .reset { font-size: 10.5px; color: var(--muted); background: none; border: none; cursor: pointer; text-decoration: underline; padding: 0; margin-top: 4px; }
+  .reset:hover { color: var(--text); }
+
+  /* Preview */
+  .preview { display: flex; flex-direction: column; min-width: 0; background: var(--bg); }
+  .preview-head { display: flex; align-items: center; justify-content: space-between; padding: 12px 20px; border-bottom: 1px solid var(--border); }
+  .preview-head .label { font-size: 10px; letter-spacing: .12em; text-transform: uppercase; color: var(--faint); }
+  .preview-note { font-size: 10px; color: var(--faint); }
+  .preview-frame-wrap { flex: 1; padding: 20px; overflow: auto; }
+  iframe#preview { width: 100%; height: 100%; min-height: 460px; border: 1px solid var(--border); border-radius: 10px; background: #fff; box-shadow: 0 2px 16px rgba(0,0,0,.05); }
+
+  .loading-wrap { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 70px 24px; gap: 14px; }
+  .spinner { width: 24px; height: 24px; border: 2px solid var(--border); border-top-color: var(--text); border-radius: 50%; animation: spin .7s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .loading-txt { font-size: 11px; color: var(--muted); }
+  .msg { font-size: 11.5px; line-height: 1.6; padding: 12px 16px; border-radius: 6px; margin: 16px; }
+  .msg.error { background: #fdf0ee; color: var(--red); border: 1px solid #f0c0bb; }
+
+  .toast { position: fixed; bottom: 24px; right: 24px; background: var(--text); color: #fff; border-radius: 8px; padding: 12px 18px; font-size: 11px; z-index: 200; transform: translateY(10px); opacity: 0; transition: all .25s; pointer-events: none; max-width: 340px; }
+  .toast.show { transform: translateY(0); opacity: 1; }
+  :focus-visible { outline: 2px solid var(--text); outline-offset: 2px; border-radius: 3px; }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="topbar-left">
+    <a class="topbar-brand" href="landing.html">Rondo</a>
+    <span class="topbar-sep" aria-hidden="true">/</span>
+    <span class="topbar-repo" id="topbar-repo">Customize</span>
+  </div>
+  <div class="topbar-right">
+    <a class="btn btn-ghost" id="btn-back" href="#">← Exhibit</a>
+    <button class="btn btn-green" id="btn-save" onclick="saveTheme()" disabled>Save &amp; apply</button>
+  </div>
+</div>
+
+<div id="root" class="wrap">
+  <div class="loading-wrap" id="loading"><div class="spinner" aria-hidden="true"></div><div class="loading-txt">Loading…</div></div>
+</div>
+
+<div class="toast" id="toast"><span id="toast-msg"></span></div>
+
+<script>
+  // ════════════════════════════════════════════════════════════════════════
+  //  Theme customizer — writes a single override file (theme.css) to the repo
+  //  and links it from the exhibit's index.html. Free & GitHub-only.
+  //  Rondo uses Pico v1 (unprefixed theme variables).
+  // ════════════════════════════════════════════════════════════════════════
+  const FONTS = {
+    'System sans':      'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
+    'Georgia serif':    'Georgia, "Times New Roman", serif',
+    'Helvetica / Arial':'Helvetica, Arial, sans-serif',
+    'Lora (serif)':     "'Lora', Georgia, serif",
+    'Monospace':        'ui-monospace, "DM Mono", "Courier New", monospace'
+  };
+
+  const DEFAULTS = {
+    fontFamily: FONTS['System sans'],
+    backgroundColor: '#ffffff',  // page behind the white content cards
+    textColor: '#3a2e22',        // Rondo's default article text colour
+    accentColor: '#d85c33',      // Rondo's terracotta accent (buttons, links)
+    titleSize: 2.0,              // H1 site / page heading
+    headingSize: 1.5,            // H2 / H3 section headings
+    bodySize: 1.0,               // body paragraphs
+    itemSize: 1.0                // item-card text
+  };
+
+  // Which editable "components" exist. Extend this later to add more knobs.
+  // Each control reads/writes a key on `settings`.
+  const settings = Object.assign({}, DEFAULTS);
+
+  const params  = new URLSearchParams(location.search);
+  const owner   = params.get('owner');
+  const repo    = params.get('repo');
+  // Exhibit type decides which preview layout to show. Prefer the explicit
+  // ?type= passed from the exhibit page; fall back to the repo-name heuristic.
+  const exhibitType = (params.get('type') || ((repo || '').includes('360') ? 'rondo-360' : 'rondo'));
+  const ghToken = sessionStorage.getItem('gh_token');
+  let dirty = false;
+  let themeSha = null;   // sha of existing theme.css (if any)
+
+  if (!ghToken) { location.href = 'index.html'; }
+  if (!owner || !repo) { location.href = 'landing.html'; }
+
+  document.getElementById('btn-back').href = `exhibit.html?owner=${encodeURIComponent(owner)}&repo=${encodeURIComponent(repo)}`;
+  document.getElementById('topbar-repo').textContent = repo + ' · appearance';
+  document.title = `${repo} · Customize · Rondo`;
+
+  const gh = (path, opts) => {
+    opts = opts || {};
+    opts.headers = Object.assign({ 'Authorization': 'Bearer ' + ghToken, 'Accept': 'application/vnd.github+json' }, opts.headers || {});
+    return fetch(`https://api.github.com/repos/${owner}/${repo}/${path}`, opts);
+  };
+
+  function hexToRgba(hex, a) {
+    const m = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex || '');
+    if (!m) return `rgba(16,149,193,${a})`;
+    return `rgba(${parseInt(m[1],16)},${parseInt(m[2],16)},${parseInt(m[3],16)},${a})`;
+  }
+  function darken(hex, f) {
+    const m = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex || '');
+    if (!m) return hex;
+    const d = (v) => Math.max(0, Math.round(parseInt(v,16) * (1 - f))).toString(16).padStart(2,'0');
+    return '#' + d(m[1]) + d(m[2]) + d(m[3]);
+  }
+
+  // The generator used BOTH for the live preview and the saved theme.css.
+  // theme.css is the single source of truth: it loads AFTER pico + rondo.css and
+  // mirrors rondo.css's forced (!important) selectors so these values win —
+  // no edits to the official rondo / rondo-360 framework are needed.
+  function genCss(s) {
+    return `/* theme.css — Rondo appearance overrides (generated by the dashboard Customize tool).
+   Loaded AFTER pico + rondo.css so these win. This file is the single source of
+   truth for appearance: leave the Site sheet's style cells (primary, primary-hover,
+   primary-focus, primary-inverse, font-family) BLANK and these values take over. */
+:root {
+  /* Replaces the old Site-sheet style columns (Pico v1 variables).
+     !important so these beat the inline custom properties rondo.js still
+     sets on <html> from the sheet — otherwise button/link colour won't change. */
+  --font-family: ${s.fontFamily} !important;
+  --primary: ${s.accentColor} !important;
+  --primary-hover: ${darken(s.accentColor, 0.12)} !important;
+  --primary-focus: ${hexToRgba(s.accentColor, 0.25)} !important;
+  --primary-inverse: #ffffff !important;
+
+  /* Rondo theme tokens */
+  --rondo-bg: ${s.backgroundColor};
+  --rondo-text: ${s.textColor};
+  --rondo-title-size: ${s.titleSize}rem;
+  --rondo-heading-size: ${s.headingSize}rem;
+  --rondo-body-size: ${s.bodySize}rem;
+  --rondo-item-size: ${s.itemSize}rem;
+}
+
+/* Page background — the area behind the white content cards.
+   Beats rondo.css's forced "html, body { background:#fff !important }". */
+html, body { background-color: var(--rondo-bg) !important; }
+
+/* Site-wide text colour — mirrors the exact selectors rondo.css forces so this wins */
+body,
+header.top-header hgroup h1, header.top-header hgroup h2,
+header.top-header nav details summary,
+#pages-container article, #pages-container article > header, #pages-container article > footer,
+#pages-container article > *:not(header):not(footer),
+#pages-container article p, #pages-container article li,
+#pages-container article ul, #pages-container article ol,
+#pages-container article h1, #pages-container article h2, #pages-container article h3,
+#pages-container article h4, #pages-container article h5, #pages-container article h6,
+#pages-container article > header h2,
+#collection > article, #collection > article > header,
+#collection > article > header h2, #collection > article > header .items-head,
+#intro #home-article, #intro #home-article h2,
+#items tbody, #items td, ul#pages li a,
+footer small, footer {
+  color: var(--rondo-text) !important;
+}
+
+/* Button / link accent (Pico uses --primary; menu hover follows the accent too) */
+a, nav a { color: var(--primary); }
+ul#pages li a:hover { color: var(--primary) !important; }
+
+/* Title — the H1 site / page heading */
+#head, header.top-header hgroup h1, #pages-container article h1 { font-size: var(--rondo-title-size); }
+
+/* Section headings — H2 / H3 (H3 kept a step smaller to preserve hierarchy) */
+#pages-container article h2, #collection > article > header h2, #collection .items-head { font-size: var(--rondo-heading-size); }
+#pages-container article h3 { font-size: calc(var(--rondo-heading-size) * 0.85); }
+
+/* Body paragraphs */
+#pages-container article p, #intro #home-article p { font-size: var(--rondo-body-size); }
+
+/* Item-card text */
+#items td, #items tr { font-size: var(--rondo-item-size); }
+`;
+  }
+
+  // Dummy preview that mirrors a real Rondo page — the standard layout for a
+  // Rondo exhibit, the panorama layout for a Rondo 360 exhibit — so the user
+  // sees their theme on the actual structure. Not the real exhibit content.
+  function previewDoc(s) {
+    const head = `<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@1/css/pico.min.css">
+<style>
+${genCss(s)}
+/* layout that resembles a Rondo site */
+body { padding: 0; background: var(--rondo-bg); color: var(--rondo-text); }
+.top-header { position: sticky; top: 0; z-index: 2; background: #fff; box-shadow: 0 3px 14px rgba(0,0,0,.08); display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 14px 22px; }
+.brand { grid-column: 2; text-align: center; }
+.logo { font-weight: 800; letter-spacing: .14em; font-size: 1.7rem; color: var(--primary); line-height: 1; }
+.tagline { font-size: .72rem; color: var(--rondo-text); opacity: .6; margin-top: 4px; letter-spacing: .02em; }
+.menu { grid-column: 3; justify-self: end; border: 1px solid rgba(0,0,0,.15); border-radius: 8px; padding: 7px 14px; font-size: .8rem; font-weight: 600; color: var(--rondo-text); }
+main.wrap { max-width: 900px; margin: 0 auto; padding: 26px 22px 50px; }
+.card { background: #fff; border-radius: 16px; box-shadow: 0 2px 20px rgba(0,0,0,.06); padding: 34px 40px; margin-bottom: 22px; }
+.card h1, .card h2 { margin-top: 0; color: var(--rondo-text); }
+.card h1 { font-size: var(--rondo-title-size); }
+.card h2 { font-size: var(--rondo-heading-size); }
+.card p { font-size: var(--rondo-body-size); }
+.btn-accent { display: inline-block; background: var(--primary); color: #fff; border: none; border-radius: 8px; padding: 14px 28px; font-weight: 600; text-decoration: none; }
+.actions { display: flex; justify-content: flex-end; margin-top: 26px; }
+a { text-decoration: none; }
+/* Still copy: the preview is a visual mock, not a working page. Clicks do nothing. */
+a, button, summary, [role="button"], .menu, .btn-accent, .viewer, .viewer .ctrls span { pointer-events: none !important; cursor: default; }
+body { -webkit-user-select: none; user-select: none; }
+.viewer { position: relative; border-radius: 10px; overflow: hidden; height: 240px; background: linear-gradient(120deg,#c7d3dc,#e7dfd2 55%,#d9c5b0); box-shadow: inset 0 0 0 1px rgba(0,0,0,.06); margin-bottom: 22px; }
+.viewer .ctrls { position: absolute; top: 10px; left: 10px; display: flex; flex-direction: column; gap: 4px; }
+.viewer .ctrls span { width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; background: rgba(255,255,255,.92); border-radius: 4px; font-size: 13px; box-shadow: 0 1px 3px rgba(0,0,0,.2); }
+.viewer .dot { position: absolute; width: 16px; height: 16px; border-radius: 50%; background: rgba(0,0,0,.55); color:#fff; font-size:10px; display:flex; align-items:center; justify-content:center; font-style: italic; }
+blockquote { border-left: 3px solid var(--primary); margin: 20px 0; padding: 4px 0 4px 16px; font-style: italic; opacity: .92; }
+<\/style><\/head>`;
+
+    if (exhibitType === 'rondo-360') {
+      return head + `
+<body>
+  <header class="top-header">
+    <div class="brand"><div class="logo">RONDO</div><div class="tagline">360 Version</div></div>
+    <div class="menu">Menu ›</div>
+  </header>
+  <main class="wrap">
+    <div class="card">
+      <h2>Room Two | No More Stolen Sisters</h2>
+      <div class="viewer">
+        <div class="ctrls"><span>+</span><span>−</span><span>⛶</span></div>
+        <div class="dot" style="top:38%;left:30%">i</div>
+        <div class="dot" style="top:48%;left:63%">i</div>
+      </div>
+      <blockquote>"When you run in your community you make [your mental, spiritual, and physical] strength visible, and when you run with community, you know you are not alone." — Four Principles of the Spirit Run</blockquote>
+      <p><em>No More Stolen Sisters</em> honors the Missing and Murdered Indigenous Women, Girls, and Two-Spirit People whose stories demand to be seen and heard. <a href="#">Empty Red Dresses</a> hang as reminders that these loved ones will never be forgotten.</p>
+      <p>The color red carries sacred meaning in many Indigenous traditions — believed to be the color spirits can see, acting as a bridge between the physical and spiritual worlds.</p>
+    </div>
+  </main>
+<\/body><\/html>`;
+    }
+
+    // standard Rondo
+    return head + `
+<body>
+  <header class="top-header">
+    <div class="brand"><div class="logo">RONDO</div><div class="tagline">A Minimal Framework for Digital Exhibits</div></div>
+    <div class="menu">Menu ›</div>
+  </header>
+  <main class="wrap">
+    <div class="card">
+      <h1>Minimal Digital Exhibits</h1>
+      <p>Rondo is a tool for creating digital exhibits with minimal technical requirements. It is designed to support digital scholarship and digital humanities applications in the classroom, in the community, and in research environments.</p>
+      <p>Rondo is inspired by minimal computing projects like <a href="#">Wax</a>, but it takes a different technical approach. Rondo sites are single page applications, with content and data stored and edited in a single Google Sheet.</p>
+      <div class="actions"><a class="btn-accent" href="#">Next Page</a></div>
+    </div>
+    <div class="card">
+      <h2>Items</h2>
+      <p>A short description of the items section, shown in your chosen body font and colors.</p>
+    </div>
+  </main>
+<\/body><\/html>`;
+  }
+
+  function updatePreview() {
+    const frame = document.getElementById('preview');
+    if (frame) frame.srcdoc = previewDoc(settings);
+  }
+
+  function markDirty() { dirty = true; document.getElementById('btn-save').disabled = false; }
+
+  // ── Build the controls UI ──
+  function renderUI() {
+    const fontOpts = Object.keys(FONTS).map(k =>
+      `<option value="${FONTS[k]}" ${FONTS[k] === settings.fontFamily ? 'selected' : ''}>${k}</option>`).join('');
+
+    document.getElementById('root').innerHTML = `
+      <div class="controls">
+        <h1>Customize appearance</h1>
+        <div class="sub">Changes are written to a single <code>theme.css</code> in your exhibit's repo and layered on top of Rondo's styles. More options can be added later.</div>
+
+        <div class="group">
+          <div class="group-label">Color</div>
+          <div class="field"><label for="c-backgroundColor">Background</label>
+            <input type="color" id="c-backgroundColor" value="${settings.backgroundColor}"></div>
+          <div class="field"><label for="c-textColor">Text</label>
+            <input type="color" id="c-textColor" value="${settings.textColor}"></div>
+          <div class="field"><label for="c-accentColor">Button / links</label>
+            <input type="color" id="c-accentColor" value="${settings.accentColor}"></div>
+        </div>
+
+        <div class="group">
+          <div class="group-label">Typography</div>
+          <div class="field"><label for="c-font">Font family</label>
+            <select id="c-font">${fontOpts}</select></div>
+        </div>
+
+        <div class="group">
+          <div class="group-label">Font sizes</div>
+          <div class="field"><label for="c-titleSize">Title (H1)</label>
+            <input type="range" id="c-titleSize" min="1.4" max="3.2" step="0.05" value="${settings.titleSize}">
+            <span class="range-val" id="v-titleSize">${settings.titleSize}rem</span></div>
+          <div class="field"><label for="c-headingSize">Section headings</label>
+            <input type="range" id="c-headingSize" min="1.0" max="2.4" step="0.05" value="${settings.headingSize}">
+            <span class="range-val" id="v-headingSize">${settings.headingSize}rem</span></div>
+          <div class="field"><label for="c-bodySize">Body text</label>
+            <input type="range" id="c-bodySize" min="0.8" max="1.5" step="0.05" value="${settings.bodySize}">
+            <span class="range-val" id="v-bodySize">${settings.bodySize}rem</span></div>
+          <div class="field"><label for="c-itemSize">Item cards</label>
+            <input type="range" id="c-itemSize" min="0.8" max="1.5" step="0.05" value="${settings.itemSize}">
+            <span class="range-val" id="v-itemSize">${settings.itemSize}rem</span></div>
+        </div>
+
+        <button class="reset" onclick="resetDefaults()">Reset to defaults</button>
+      </div>
+
+      <div class="preview">
+        <div class="preview-head">
+          <span class="label">Live preview</span>
+          <span class="preview-note">Dummy content — not your real page</span>
+        </div>
+        <div class="preview-frame-wrap"><iframe id="preview" title="Theme preview"></iframe></div>
+      </div>`;
+
+    bind('c-font', 'fontFamily');
+    bind('c-textColor', 'textColor');
+    bind('c-backgroundColor', 'backgroundColor');
+    bind('c-accentColor', 'accentColor');
+    bindRange('c-titleSize',   'titleSize',   'v-titleSize');
+    bindRange('c-headingSize', 'headingSize', 'v-headingSize');
+    bindRange('c-bodySize',    'bodySize',    'v-bodySize');
+    bindRange('c-itemSize',    'itemSize',    'v-itemSize');
+
+    updatePreview();
+  }
+
+  function bind(id, key) {
+    const el = document.getElementById(id);
+    el.addEventListener('input', () => { settings[key] = el.value; markDirty(); updatePreview(); });
+  }
+
+  function bindRange(id, key, valId) {
+    const el = document.getElementById(id);
+    el.addEventListener('input', () => {
+      settings[key] = parseFloat(el.value);
+      document.getElementById(valId).textContent = settings[key] + 'rem';
+      markDirty(); updatePreview();
+    });
+  }
+
+  function resetDefaults() { Object.assign(settings, DEFAULTS); renderUI(); markDirty(); }
+
+  // ── Load existing theme.css (prefill) ──
+  async function init() {
+    try {
+      const res = await gh('contents/theme.css');
+      if (res.ok) {
+        const data = await res.json();
+        themeSha = data.sha;
+        parseInto(atob(data.content.replace(/\n/g, '')), settings);
+      }
+    } catch (e) { /* no existing theme — use defaults */ }
+    renderUI();
+  }
+
+  function parseInto(css, s) {
+    const g = (name) => { const m = css.match(new RegExp('--' + name + '\\s*:\\s*([^;]+);')); return m ? m[1].trim() : null; };
+    const map = {
+      fontFamily: 'font-family', backgroundColor: 'rondo-bg', textColor: 'rondo-text',
+      accentColor: 'primary'
+    };
+    for (const k in map) { const v = g(map[k]); if (v) s[k] = v; }
+    const sizes = { titleSize: 'rondo-title-size', headingSize: 'rondo-heading-size',
+                    bodySize: 'rondo-body-size', itemSize: 'rondo-item-size' };
+    for (const k in sizes) { const v = g(sizes[k]); if (v) s[k] = parseFloat(v) || s[k]; }
+  }
+
+  // ── Save: write theme.css, ensure index.html links it ──
+  async function saveTheme() {
+    document.getElementById('btn-save').disabled = true;
+    try {
+      // 1) write theme.css
+      if (!themeSha) { const cur = await gh('contents/theme.css'); if (cur.ok) themeSha = (await cur.json()).sha; }
+      const body = { message: 'Update exhibit appearance (theme.css)', content: b64(genCss(settings)) };
+      if (themeSha) body.sha = themeSha;
+      const put = await gh('contents/theme.css', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      if (!put.ok) { const e = await put.json().catch(() => ({})); throw new Error(e.message || ('theme.css save failed (' + put.status + ')')); }
+      themeSha = (await put.json()).content.sha;
+
+      // 2) make sure index.html links theme.css (after rondo.css)
+      await ensureLinked();
+
+      dirty = false;
+      toast('✓ Saved — your live site updates after it rebuilds (~1 min)');
+    } catch (err) {
+      document.getElementById('btn-save').disabled = false;
+      toast('⚠ Could not save: ' + err.message);
+    }
+  }
+
+  async function ensureLinked() {
+    const res = await gh('contents/index.html');
+    if (!res.ok) return; // can't read index; skip quietly
+    const data = await res.json();
+    const html = atob(data.content.replace(/\n/g, ''));
+    if (/href=["']theme\.css["']/.test(html)) return; // already linked
+    let out;
+    if (/<link[^>]+href=["']rondo\.css["'][^>]*>/.test(html)) {
+      out = html.replace(/(<link[^>]+href=["']rondo\.css["'][^>]*>)/, '$1\n    <link rel="stylesheet" href="theme.css">');
+    } else if (/<\/head>/i.test(html)) {
+      out = html.replace(/<\/head>/i, '    <link rel="stylesheet" href="theme.css">\n  </head>');
+    } else { return; }
+    await gh('contents/index.html', {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: 'Link theme.css in index.html', content: b64(out), sha: data.sha })
+    });
+  }
+
+  function b64(str) { return btoa(unescape(encodeURIComponent(str))); }
+
+  let toastT;
+  function toast(msg) {
+    const t = document.getElementById('toast');
+    document.getElementById('toast-msg').textContent = msg;
+    t.classList.add('show'); clearTimeout(toastT);
+    toastT = setTimeout(() => t.classList.remove('show'), 3200);
+  }
+
+  window.addEventListener('beforeunload', (e) => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
+
+  init();
+</script>
+</body>
+</html>
