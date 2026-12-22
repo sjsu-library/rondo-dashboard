@@ -65,6 +65,21 @@
   .toast { position: fixed; bottom: 24px; right: 24px; background: var(--text); color: #fff; border-radius: 8px; padding: 12px 18px; font-size: 11px; z-index: 200; transform: translateY(10px); opacity: 0; transition: all .25s; pointer-events: none; max-width: 340px; }
   .toast.show { transform: translateY(0); opacity: 1; }
   :focus-visible { outline: 2px solid var(--text); outline-offset: 2px; border-radius: 3px; }
+
+  /* Accessibility checker box */
+  .a11y-wrap { margin-top: 22px; border-top: 1px solid var(--border); padding-top: 16px; }
+  .a11y-head { font-size: 11px; font-weight: 600; padding: 7px 10px; border-radius: 6px; margin-bottom: 8px; display: flex; align-items: center; gap: 6px; }
+  .a11y-head.pass { background: #eaf5ee; color: var(--green); }
+  .a11y-head.fail { background: #fdf0ee; color: var(--red); }
+  .a11y-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 10.5px; padding: 4px 2px; border-bottom: 1px dotted var(--border); }
+  .a11y-row:last-of-type { border-bottom: none; }
+  .a11y-row > span:first-child { color: var(--text); }
+  .a11y-tag { font-weight: 600; white-space: nowrap; }
+  .a11y-tag em { font-style: normal; font-weight: 400; color: var(--faint); margin-left: 4px; }
+  .a11y-row.pass .a11y-tag { color: var(--green); }
+  .a11y-row.fail .a11y-tag { color: var(--red); }
+  .a11y-row.warn .a11y-tag { color: #9a7b1f; }
+  .a11y-note { font-size: 10px; line-height: 1.6; color: #9a7b1f; background: #fcf6e6; border: 1px solid #efe2bd; border-radius: 6px; padding: 7px 9px; margin-top: 8px; }
 </style>
 </head>
 <body>
@@ -304,6 +319,73 @@ blockquote { border-left: 3px solid var(--primary); margin: 20px 0; padding: 4px
   function updatePreview() {
     const frame = document.getElementById('preview');
     if (frame) frame.srcdoc = previewDoc(settings);
+    renderA11y();
+  }
+
+  // ── Accessibility: WCAG 2.1 contrast ───────────────────────────────────────
+  // Same relative-luminance math that libraries like wcag-contrast / colorjs /
+  // axe-core use — inlined so there's no dependency and it runs offline here.
+  function toRgb(c) {
+    c = (c || '').trim();
+    let m = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(c);
+    if (m) return [parseInt(m[1],16), parseInt(m[2],16), parseInt(m[3],16)];
+    m = /^#?([a-f\d])([a-f\d])([a-f\d])$/i.exec(c);
+    if (m) return [parseInt(m[1]+m[1],16), parseInt(m[2]+m[2],16), parseInt(m[3]+m[3],16)];
+    m = /rgba?\(([^)]+)\)/i.exec(c);
+    if (m) { const p = m[1].split(',').map(x => parseFloat(x)); return [p[0]||0, p[1]||0, p[2]||0]; }
+    return null;
+  }
+  function luminance(rgb) {
+    const a = rgb.map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); });
+    return 0.2126 * a[0] + 0.7152 * a[1] + 0.0722 * a[2];
+  }
+  function contrast(fg, bg) {
+    const a = toRgb(fg), b = toRgb(bg);
+    if (!a || !b) return null;
+    const L1 = luminance(a), L2 = luminance(b);
+    return (Math.max(L1, L2) + 0.05) / (Math.min(L1, L2) + 0.05);
+  }
+  // WCAG "large text" = >=24px (1.5rem) OR >=18.66px (~1.17rem) bold → lower bar.
+  function level(ratio, remSize, bold) {
+    if (ratio == null) return null;
+    const px = remSize * 16;
+    const large = px >= 24 || (bold && px >= 18.66);
+    const aa = large ? 3 : 4.5, aaa = large ? 4.5 : 7;
+    if (ratio >= aaa) return { tag: 'AAA', ok: true };
+    if (ratio >= aa)  return { tag: 'AA',  ok: true };
+    return { tag: 'Fail', ok: false };
+  }
+
+  function renderA11y() {
+    const box = document.getElementById('a11y');
+    if (!box) return;
+    const s = settings, WHITE = '#ffffff';
+    // Cards/header stay white, so text really sits on white; footer sits on the page bg.
+    const checks = [
+      { label: 'Body text on cards', fg: s.textColor,   bg: WHITE,              size: s.bodySize,  bold: false },
+      { label: 'Headings on cards',  fg: s.textColor,   bg: WHITE,              size: s.titleSize, bold: true  },
+      { label: 'Links on cards',     fg: s.accentColor, bg: WHITE,              size: s.bodySize,  bold: false },
+      { label: 'Button label',       fg: WHITE,         bg: s.accentColor,      size: 1,           bold: true  },
+      { label: 'Text on page bg',    fg: s.textColor,   bg: s.backgroundColor,  size: s.bodySize,  bold: false }
+    ];
+    let anyFail = false;
+    const rows = checks.map(c => {
+      const r = contrast(c.fg, c.bg), lv = level(r, c.size, c.bold);
+      const cls = !lv ? 'warn' : lv.ok ? 'pass' : 'fail';
+      if (lv && !lv.ok) anyFail = true;
+      const tag = !lv ? '—' : lv.ok ? ('✓ ' + lv.tag) : '✕ Fail';
+      const ratio = r ? r.toFixed(2) + ':1' : '';
+      return `<div class="a11y-row ${cls}"><span>${c.label}</span><span class="a11y-tag">${tag} <em>${ratio}</em></span></div>`;
+    }).join('');
+
+    const warns = [];
+    if (s.bodySize < 0.875) warns.push('Body text is under 14px — may be hard to read.');
+    const cardVis = contrast(s.backgroundColor, WHITE);
+    if (cardVis != null && cardVis < 1.12) warns.push('Background is very close to white — the white cards may not stand out.');
+
+    const head = anyFail ? '⚠ Some combinations fail WCAG AA' : '✓ All combinations meet WCAG AA';
+    box.innerHTML = `<div class="a11y-head ${anyFail ? 'fail' : 'pass'}">${head}</div>${rows}` +
+                    (warns.length ? `<div class="a11y-note">${warns.join('<br>')}</div>` : '');
   }
 
   function markDirty() { dirty = true; document.getElementById('btn-save').disabled = false; }
@@ -351,6 +433,11 @@ blockquote { border-left: 3px solid var(--primary); margin: 20px 0; padding: 4px
         </div>
 
         <button class="reset" onclick="resetDefaults()">Reset to defaults</button>
+
+        <div class="a11y-wrap">
+          <div class="group-label">Accessibility (live, WCAG AA)</div>
+          <div id="a11y"></div>
+        </div>
       </div>
 
       <div class="preview">
